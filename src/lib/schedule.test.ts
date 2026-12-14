@@ -89,6 +89,14 @@ describe('antal coacher', () => {
     expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', [], { coachCount: 7 }), t6)).toBe(7);
   });
 
+  it('antalet är aldrig lägre än coacherna på passet', () => {
+    const four = ['c1', 'c2', 'c3', 'c4'];
+    expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', four), t6)).toBe(4);
+    expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', four, { coachCount: 2 }), t6)).toBe(4);
+    // Typens antal sänks i efterhand: passet visar ändå de coacher det har
+    expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', four), { ...t6, coachCount: 1 })).toBe(4);
+  });
+
   it('saknade coacher blir aldrig negativt', () => {
     expect(missingCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', []), t6)).toBe(3);
     expect(missingCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', ['c1', 'c2']), t6)).toBe(1);

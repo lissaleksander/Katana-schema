@@ -14,8 +14,10 @@ och i en sparfil (`.json`) som är backupen.
   Tiden fylls i från typen. Lägg till coacher i panelen till höger.
 - **Antal coacher**: varje aktivitetstyp har ett antal coacher (1–10, standard 3) som ställs in under
   *Aktivitetstyper*. Ett enskilt pass kan få ett eget antal i panelen till höger. För varje coach som
-  saknas visas ett rött `?` efter coachnamnen, både i redigeringen och i den exporterade bilden. Fler
-  coacher än antalet är tillåtet.
+  saknas visas ett rött `?` efter coachnamnen, både i redigeringen och i den exporterade bilden. Läggs
+  en coach till på ett fullt pass höjs passets antal, så antalet är aldrig lägre än coacherna på passet.
+- **Fylla en lucka**: klicka på ett `?` (i dagrutan eller i panelen) så väljs passet och coachlistan i
+  panelen öppnas. Har du först valt en coach i vänsterlistan läggs den coachen till direkt.
 - **Byta coach på ett pass**: klicka på passet → klicka bort en namnlapp i panelen → klicka på en coach i
   vänsterlistan (den läggs till på det valda passet).
 - **Snabbtilldelning**: utan valt pass (tryck `Esc`), klicka på en coach i vänsterlistan → klicka på pass för
@@ -129,10 +131,10 @@ Saker som designdokumentet inte bestämde helt:
 
 ## Testat
 
-- 86 enhetstester: datum (skottår, sommartid, månadsgränser), alla kopieringsregler, sparfilens
+- 93 enhetstester: datum (skottår, sommartid, månadsgränser), alla kopieringsregler, sparfilens
   validering och uppgradering från version 1, ångra/gör om, varningar, antal coacher, översättningar
   (samma nycklar och platshållare på båda språken).
-- 53 webbläsartester i Chromium som går igenom alla funktioner F1–F18 och antal coacher via gränssnittet, inklusive att
+- 57 webbläsartester i Chromium som går igenom alla funktioner F1–F18 och antal coacher via gränssnittet, inklusive att
   PNG-filen är 2400 px bred, att kalasets e-post aldrig hamnar i bilden, att sparfilen går att öppna i en
   annan webbläsare, offline-läge, skadad data och att varje test är fritt från fel i konsolen.
 - En oberoende kodgranskning gjordes; alla fynd är åtgärdade och har fått egna tester.

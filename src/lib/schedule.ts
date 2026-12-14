@@ -88,12 +88,15 @@ export function buildDayIndex(data: AppData, ym: YearMonth): Map<string, Activit
   return index;
 }
 
-/** Antal coacher passet ska ha: passets eget antal om det finns, annars typens. */
+/**
+ * Antal coacher passet ska ha: passets eget antal om det finns, annars typens – men aldrig
+ * färre än de coacher som redan står på passet.
+ */
 export function requiredCoaches(a: Activity, t: ActivityType | undefined): number {
-  return a.coachCount ?? t?.coachCount ?? DEFAULT_COACH_COUNT;
+  return Math.max(a.coachCount ?? t?.coachCount ?? DEFAULT_COACH_COUNT, a.coachIds.length);
 }
 
-/** Antal coacher som saknas på passet (aldrig negativt; fler coacher än antalet är tillåtet). */
+/** Antal coacher som saknas på passet. */
 export function missingCoaches(a: Activity, t: ActivityType | undefined): number {
   return Math.max(0, requiredCoaches(a, t) - a.coachIds.length);
 }

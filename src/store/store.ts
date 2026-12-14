@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import {
+  DEFAULT_COACH_COUNT,
   MAX_COACH_COUNT,
   MIN_COACH_COUNT,
   type Activity,
@@ -77,6 +78,8 @@ export interface StoreState {
   currentMonth: string | null;
   mode: Mode;
   selectedId: string | null;
+  /** Passet vars coachlista är öppen i panelen. Är alltid det valda passet, eller null. */
+  coachPickerFor: string | null;
   assignCoachId: string | null;
   showInactiveCoaches: boolean;
   dialog: DialogState | null;
@@ -101,6 +104,7 @@ export const useStore = create<StoreState>()(() => ({
   currentMonth: null,
   mode: 'edit',
   selectedId: null,
+  coachPickerFor: null,
   assignCoachId: null,
   showInactiveCoaches: false,
   dialog: null,
@@ -110,6 +114,11 @@ export const useStore = create<StoreState>()(() => ({
 
 const S = () => useStore.getState();
 const setS = useStore.setState;
+
+// Coachlistan hör till det valda passet: byts eller försvinner valet stängs listan.
+useStore.subscribe((s) => {
+  if (s.coachPickerFor && s.coachPickerFor !== s.selectedId) setS({ coachPickerFor: null });
+});
 
 // ---------------------------------------------------------------------------
 // Historik (ångra/gör om)
@@ -264,6 +273,15 @@ export function setUiLang(lang: Lang) {
 
 export function select(id: string | null) {
   setS({ selectedId: id });
+}
+
+/** Väljer passet och öppnar coachlistan i panelen (t.ex. vid klick på ett frågetecken). */
+export function openCoachPicker(activityId: string) {
+  setS({ selectedId: activityId, coachPickerFor: activityId });
+}
+
+export function closeCoachPicker() {
+  setS({ coachPickerFor: null });
 }
 
 export function setAssignCoach(id: string | null) {
@@ -425,11 +443,26 @@ export function setActivityCoachCount(id: string, count: number) {
   if (!Number.isInteger(count) || count < MIN_COACH_COUNT || count > MAX_COACH_COUNT) return;
   commit((d) => {
     const a = findActivity(d, id);
-    if (!a) return;
-    const type = d.activityTypes.find((t) => t.id === a.typeId);
-    if (type && type.coachCount === count) delete a.coachCount;
-    else a.coachCount = count;
+    // Antalet kan inte vara lägre än de coacher som står på passet; ta bort en coach först
+    if (!a || count < a.coachIds.length) return;
+    storeCoachCount(d, a, count);
   });
+}
+
+function storeCoachCount(d: Draft<AppData>, a: Draft<Activity>, count: number) {
+  const type = d.activityTypes.find((t) => t.id === a.typeId);
+  if (type && type.coachCount === count) delete a.coachCount;
+  else a.coachCount = count;
+}
+
+/**
+ * Anropas när en coach lagts till. Var passet redan fullt höjs dess antal, så att antalet
+ * stämmer med coacherna och platsen finns kvar (som ett frågetecken) om coachen tas bort igen.
+ */
+function growCoachCount(d: Draft<AppData>, a: Draft<Activity>) {
+  const type = d.activityTypes.find((t) => t.id === a.typeId);
+  const current = a.coachCount ?? type?.coachCount ?? DEFAULT_COACH_COUNT;
+  if (a.coachIds.length > current) storeCoachCount(d, a, Math.min(a.coachIds.length, MAX_COACH_COUNT));
 }
 
 /** Byter typ. Slutdatum finns bara för läger och kalasuppgifter bara för kalas. */
@@ -501,14 +534,19 @@ export function toggleCoachOnActivity(id: string, coachId: string) {
     if (!a) return;
     const i = a.coachIds.indexOf(coachId);
     if (i >= 0) a.coachIds.splice(i, 1);
-    else a.coachIds.push(coachId);
+    else {
+      a.coachIds.push(coachId);
+      growCoachCount(d, a);
+    }
   });
 }
 
 export function addCoachToActivity(id: string, coachId: string) {
   commit((d) => {
     const a = findActivity(d, id);
-    if (a && !a.coachIds.includes(coachId)) a.coachIds.push(coachId);
+    if (!a || a.coachIds.includes(coachId)) return;
+    a.coachIds.push(coachId);
+    growCoachCount(d, a);
   });
 }
 

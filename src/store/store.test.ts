@@ -21,6 +21,7 @@ import {
   showUndoToast,
   moveActivity,
   moveCoachInActivity,
+  openCoachPicker,
   redo,
   removeCoachFromActivity,
   replaceCoachInPeriod,
@@ -34,7 +35,7 @@ import {
   updateParty,
   useStore,
 } from './store';
-import { monthContentHash } from '../lib/schedule';
+import { missingCoaches, monthContentHash } from '../lib/schedule';
 
 const S = () => useStore.getState();
 const OCT = { year: 2026, month: 10 };
@@ -53,6 +54,7 @@ beforeEach(() => {
     lastCommit: null,
     meta: initialMeta,
     selectedId: null,
+    coachPickerFor: null,
     assignCoachId: null,
     currentMonth: null,
     dialog: null,
@@ -422,8 +424,100 @@ describe('antal coacher per pass', () => {
     const full = monthContentHash(S().data, OCT);
     setActivityCoachCount(id, 4);
     expect(monthContentHash(S().data, OCT)).not.toBe(full);
-    setActivityCoachCount(id, 2); // fler coacher än antalet syns inte i bilden
+    setActivityCoachCount(id, 3);
     expect(monthContentHash(S().data, OCT)).toBe(full);
+  });
+
+  it('en coach till på ett fullt pass höjer passets antal', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    for (const c of ['c1', 'c2', 'c3']) addCoachToActivity(id, c);
+    expect(count(id)).toBeUndefined(); // följer typen (3)
+    addCoachToActivity(id, 'c4');
+    expect(count(id)).toBe(4);
+    toggleCoachOnActivity(id, 'c5'); // snabbtilldelning
+    expect(count(id)).toBe(5);
+    // Platsen finns kvar när coachen tas bort: en coach saknas
+    removeCoachFromActivity(id, 'c5');
+    expect(count(id)).toBe(5);
+    const a = S().data.activities.find((x) => x.id === id)!;
+    expect(missingCoaches(a, S().data.activityTypes.find((t) => t.id === 't6'))).toBe(1);
+    // Ett steg tillbaka ångrar både coachen och antalet
+    undo();
+    undo();
+    undo();
+    expect(count(id)).toBeUndefined();
+    expect(S().data.activities[0].coachIds).toEqual(['c1', 'c2', 'c3']);
+    expectValid();
+  });
+
+  it('att fylla ett pass upp till antalet ändrar inte antalet', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    setActivityCoachCount(id, 2);
+    addCoachToActivity(id, 'c1');
+    addCoachToActivity(id, 'c2');
+    expect(count(id)).toBe(2);
+    // En tredje coach höjer till 3, vilket är typens antal: passet följer typen igen
+    addCoachToActivity(id, 'c3');
+    expect(count(id)).toBeUndefined();
+  });
+
+  it('antalet kan inte sättas lägre än coacherna på passet', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    for (const c of ['c1', 'c2', 'c3', 'c4']) addCoachToActivity(id, c);
+    setActivityCoachCount(id, 2);
+    expect(count(id)).toBe(4);
+    removeCoachFromActivity(id, 'c4');
+    removeCoachFromActivity(id, 'c3');
+    setActivityCoachCount(id, 2);
+    expect(count(id)).toBe(2);
+  });
+});
+
+describe('coachlistan i panelen', () => {
+  it('öppnas för ett pass och väljer det samtidigt', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const a = addActivity('2026-10-13', 't6')!;
+    const b = addActivity('2026-10-14', 't6')!;
+    expect(S().selectedId).toBe(b);
+    openCoachPicker(a);
+    expect(S().selectedId).toBe(a);
+    expect(S().coachPickerFor).toBe(a);
+  });
+
+  it('stängs när ett annat pass väljs, när valet tas bort och när passet försvinner', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const a = addActivity('2026-10-13', 't6')!;
+    const b = addActivity('2026-10-14', 't6')!;
+
+    openCoachPicker(a);
+    select(b);
+    expect(S().coachPickerFor).toBeNull();
+
+    openCoachPicker(a);
+    select(null);
+    expect(S().coachPickerFor).toBeNull();
+
+    openCoachPicker(a);
+    deleteActivity(a);
+    expect(S().coachPickerFor).toBeNull();
+
+    // Ett nytt pass får aldrig en redan öppen lista
+    openCoachPicker(b);
+    addActivity('2026-10-15', 't6');
+    expect(S().coachPickerFor).toBeNull();
+  });
+
+  it('ligger kvar öppen medan coacher läggs till på samma pass', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const a = addActivity('2026-10-13', 't6')!;
+    openCoachPicker(a);
+    addCoachToActivity(a, 'c1');
+    addCoachToActivity(a, 'c2');
+    select(a);
+    expect(S().coachPickerFor).toBe(a);
   });
 });
 

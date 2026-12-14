@@ -12,7 +12,9 @@ import {
   type ActivityWarnings,
 } from '../lib/schedule';
 import {
+  addCoachToActivity,
   moveActivity,
+  openCoachPicker,
   openDialog,
   select,
   showToast,
@@ -52,6 +54,17 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
   const onActivityActivate = (a: Activity) => {
     if (assignCoachId) toggleCoachOnActivity(a.id, assignCoachId);
     select(a.id);
+  };
+
+  /** Klick på ett frågetecken: lägg till den valda coachen, annars öppna coachlistan i panelen. */
+  const onMissingClick = (a: Activity) => {
+    if (assignCoachId) {
+      // Bara lägga till – ett frågetecken ska aldrig ta bort en coach
+      addCoachToActivity(a.id, assignCoachId);
+      select(a.id);
+    } else {
+      openCoachPicker(a.id);
+    }
   };
 
   const onDrop = (e: DragEvent, date: string) => {
@@ -147,6 +160,8 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
                                 onActivityActivate(a);
                               },
                               onKeyDown: (e: KeyboardEvent) => {
+                                // Knappar inne i passet (frågetecken, e-post) sköter sina egna tangenter
+                                if (e.target !== e.currentTarget) return;
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
                                   onActivityActivate(a);
@@ -168,7 +183,18 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
                               ) : null;
                             })}
                             {Array.from({ length: missing }, (_, i) => (
-                              <MissingCoachChip key={`missing-${i}`} label={translate(lang, 'calendar.missingCoach')} />
+                              <MissingCoachChip
+                                key={`missing-${i}`}
+                                label={edit ? t('calendar.fillMissingCoach') : translate(lang, 'calendar.missingCoach')}
+                                onClick={
+                                  edit
+                                    ? (e) => {
+                                        e.stopPropagation();
+                                        onMissingClick(a);
+                                      }
+                                    : undefined
+                                }
+                              />
                             ))}
                           </div>
                         )}

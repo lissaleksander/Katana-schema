@@ -23,6 +23,7 @@
   "calendar.add": "Add session",
   "calendar.addOn": "Add session {date}",
   "calendar.missingCoach": "Coach missing",
+  "calendar.fillMissingCoach": "Coach missing – click to add",
 
   "category.class": "Class",
   "category.openGym": "Open gym",

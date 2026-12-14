@@ -23,6 +23,7 @@
   "calendar.add": "Lägg till pass",
   "calendar.addOn": "Lägg till pass {date}",
   "calendar.missingCoach": "Coach saknas",
+  "calendar.fillMissingCoach": "Coach saknas – klicka för att lägga till",
 
   "category.class": "Klass",
   "category.openGym": "Öppet gym",

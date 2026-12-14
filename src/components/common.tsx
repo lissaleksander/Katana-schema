@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Coach } from '../types';
 import { borderColor, coachTextColor } from '../lib/colors';
 import { parseTimeInput } from '../lib/dates';
@@ -24,8 +24,18 @@ export function CoachChip({
   );
 }
 
-/** Frågetecknet som visas för varje coach som saknas på ett pass. */
-export function MissingCoachChip({ label }: { label: string }) {
+/**
+ * Frågetecknet som visas för varje coach som saknas på ett pass. Med onClick blir det en knapp
+ * (i redigeringen); utan är det bara en bild (i visningsläget och exporten).
+ */
+export function MissingCoachChip({ label, onClick }: { label: string; onClick?: (e: MouseEvent) => void }) {
+  if (onClick) {
+    return (
+      <button type="button" className="chip chip-missing chip-missing-btn" aria-label={label} title={label} onClick={onClick}>
+        ?
+      </button>
+    );
+  }
   return (
     <span className="chip chip-missing" role="img" aria-label={label} title={label}>
       ?

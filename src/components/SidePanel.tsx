@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { CATEGORIES, COACH_COUNTS, type Activity, type ActivityType } from '../types';
 import { addDays, monthDates, type YearMonth } from '../lib/dates';
 import { coachMap, computeWarnings, missingCoaches, requiredCoaches, typeName } from '../lib/schedule';
@@ -6,9 +6,11 @@ import { formatDateShort, useT } from '../i18n';
 import {
   addCoachToActivity,
   changeActivityType,
+  closeCoachPicker,
   deleteActivity,
   moveActivity,
   moveCoachInActivity,
+  openCoachPicker,
   openDialog,
   removeCoachFromActivity,
   setActivityCoachCount,
@@ -43,10 +45,17 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
   const data = useStore((s) => s.data);
   const coaches = useMemo(() => coachMap(data), [data]);
   const type = data.activityTypes.find((x) => x.id === a.typeId);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerOpen = useStore((s) => s.coachPickerFor === a.id);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  // Öppnas listan från ett frågetecken i kalendern ska den synas även om panelen är rullad
+  useEffect(() => {
+    if (pickerOpen) pickerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [pickerOpen]);
   const warnings = useMemo(() => computeWarnings(data, ym).get(a.id), [data, ym, a.id]);
 
   const needed = requiredCoaches(a, type);
+  // Fler än tio coacher på ett pass är ovanligt men möjligt; då visas det verkliga antalet
+  const countOptions = COACH_COUNTS.includes(needed) ? COACH_COUNTS : [...COACH_COUNTS, needed];
   const missing = missingCoaches(a, type);
 
   const dates = monthDates(ym);
@@ -157,13 +166,14 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
           value={needed}
           onChange={(e) => setActivityCoachCount(a.id, Number(e.target.value))}
         >
-          {COACH_COUNTS.map((n) => (
-            <option key={n} value={n}>
+          {countOptions.map((n) => (
+            // Antalet kan inte vara lägre än de coacher som redan står på passet
+            <option key={n} value={n} disabled={n < a.coachIds.length}>
               {n}
             </option>
           ))}
         </select>
-        {type && type.coachCount !== needed && (
+        {type && a.coachCount != null && type.coachCount !== needed && type.coachCount >= a.coachIds.length && (
           <button type="button" className="link-btn small" onClick={() => setActivityCoachCount(a.id, type.coachCount)}>
             {t('panel.useDefaultCoachCount', { count: type.coachCount })}
           </button>
@@ -214,7 +224,7 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
           })}
           {Array.from({ length: missing }, (_, i) => (
             <li key={`missing-${i}`}>
-              <MissingCoachChip label={t('calendar.missingCoach')} />
+              <MissingCoachChip label={t('calendar.fillMissingCoach')} onClick={() => openCoachPicker(a.id)} />
             </li>
           ))}
         </ul>
@@ -222,12 +232,12 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
           type="button"
           className="link-btn"
           aria-expanded={pickerOpen}
-          onClick={() => setPickerOpen(!pickerOpen)}
+          onClick={() => (pickerOpen ? closeCoachPicker() : openCoachPicker(a.id))}
         >
           {t('panel.addCoach')}
         </button>
         {pickerOpen && (
-          <div className="coach-picker" role="group" aria-label={t('panel.addCoach')}>
+          <div className="coach-picker" role="group" aria-label={t('panel.addCoach')} ref={pickerRef}>
             {available.length === 0 && <span className="muted small">{t('panel.allCoachesAdded')}</span>}
             {available.map((c) => (
               <button key={c.id} type="button" className="coach-btn" onClick={() => addCoachToActivity(a.id, c.id)}>

@@ -43,10 +43,13 @@ test('antalet coacher justeras på passet, 1–10, och går att ångra', async (
   await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?', '?', '?']);
   await expect(page.getByTestId('warning-summary')).toHaveText('3 coacher saknas på 1 pass');
 
-  // Fler coacher än antalet är tillåtet och ger varken frågetecken eller varning
-  await count.selectOption('1');
+  // Lika många som coacherna: inga frågetecken och ingen varning
+  await count.selectOption('2');
   await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4']);
   await expect(acts(page, '2026-10-13')).not.toHaveClass(/warn/);
+  // Färre än coacherna på passet går inte att välja
+  await expect(count.locator('option[value="1"]')).toBeDisabled();
+  await expect(count.locator('option[value="2"]')).toBeEnabled();
 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(count).toHaveValue('5');
@@ -56,6 +59,28 @@ test('antalet coacher justeras på passet, 1–10, och går att ångra', async (
   await expect(count).toHaveValue('3');
   await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?']);
   await expect(panel(page).getByRole('button', { name: /Använd typens antal/ })).toHaveCount(0);
+});
+
+test('en coach till på ett fullt pass höjer antalet, och platsen finns kvar om coachen tas bort', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  const count = panel(page).getByLabel('Antal coacher');
+  await addCoaches(page, ['Coach 6', 'Coach 4', 'Coach 1']);
+  await expect(count).toHaveValue('3');
+
+  await addCoaches(page, ['Coach 2']);
+  await expect(count).toHaveValue('4');
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', 'Coach 1', 'Coach 2']);
+  await expect(acts(page, '2026-10-13')).not.toHaveClass(/warn/);
+
+  await panel(page).getByRole('button', { name: 'Ta bort Coach 2 från passet' }).click();
+  await expect(count).toHaveValue('4');
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', 'Coach 1', '?']);
+  await expect(page.getByTestId('warning-summary')).toHaveText('1 coach saknas på 1 pass');
+
+  // Tillbaka till typens antal tar bort den tomma platsen
+  await panel(page).getByRole('button', { name: 'Använd typens antal (3)' }).click();
+  await expect(count).toHaveValue('3');
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', 'Coach 1']);
 });
 
 test('typens antal gäller alla pass av typen som inte har fått ett eget', async ({ page }) => {
@@ -110,6 +135,68 @@ test('frågetecknen syns i visningsläget och i bilden, och nya luckor märks ef
   await panel(page).getByRole('button', { name: 'Ta bort Coach 1 från passet' }).click();
   await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?']);
   await expect(page.locator('.month-header')).toContainText('Ändrad efter senaste export');
+});
+
+test('klick på ett frågetecken väljer passet och öppnar coachlistan i panelen', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await addActivity(page, '2026-10-14', 'Red band'); // nu är passet den 14:e valt
+  const toggle = panel(page).getByRole('button', { name: '+ Lägg till coach' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  // Frågetecken på ett annat pass i kalendern
+  await acts(page, '2026-10-13').locator('.chip-missing').first().click();
+  await expect(acts(page, '2026-10-13')).toHaveClass(/selected/);
+  await expect(panel(page).getByLabel('Typ')).toHaveValue('t6');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // Listan ligger kvar öppen, så flera luckor fylls i rad
+  await panel(page).locator('.coach-picker .chip', { hasText: /^Coach 6$/ }).click();
+  await panel(page).locator('.coach-picker .chip', { hasText: /^Coach 4$/ }).click();
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?']);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  // Ett vanligt klick på ett annat pass stänger listan
+  await acts(page, '2026-10-14').locator('.act-title').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // Frågetecknet i panelen öppnar den igen
+  await panel(page).locator('.panel-coaches .chip-missing').first().click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await panel(page).locator('.coach-picker .chip', { hasText: /^Coach 9$/ }).click();
+  await expect(chips(page, '2026-10-14')).toHaveText(['Coach 9', '?', '?']);
+
+  // Med tangentbord: Enter på frågetecknet öppnar listan, och passet väljs som vanligt
+  await acts(page, '2026-10-13').locator('.act-title').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await acts(page, '2026-10-14').locator('.chip-missing').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(acts(page, '2026-10-14')).toHaveClass(/selected/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('snabbtilldelning: klick på ett frågetecken lägger till den valda coachen men tar aldrig bort den', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await addActivity(page, '2026-10-14', 'Red band');
+  await page.keyboard.press('Escape'); // avmarkera
+  await page.locator('.coach-list').getByRole('button', { name: 'Coach 5', exact: true }).click();
+
+  await acts(page, '2026-10-13').locator('.chip-missing').first().click();
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 5', '?', '?']);
+  // Coachlistan öppnas inte i det här läget
+  await expect(panel(page).getByRole('button', { name: '+ Lägg till coach' })).toHaveAttribute('aria-expanded', 'false');
+  // Ett klick till på ett frågetecken tar inte bort coachen (det gör bara ett klick på själva passet)
+  await acts(page, '2026-10-13').locator('.chip-missing').first().click();
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 5', '?', '?']);
+  await acts(page, '2026-10-14').locator('.chip-missing').last().click();
+  await expect(chips(page, '2026-10-14')).toHaveText(['Coach 5', '?', '?']);
+  await expect(page.locator('.assign-banner')).toContainText('2 pass i oktober 2026');
+});
+
+test('frågetecknen går inte att klicka på i visningsläget', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await expect(acts(page, '2026-10-13').locator('button.chip-missing')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Visa', exact: true }).click();
+  const sheet = page.getByTestId('sheet');
+  await expect(sheet.locator('.chip-missing')).toHaveCount(3);
+  await expect(sheet.locator('button')).toHaveCount(0);
 });
 
 test('kopierad månad utan coacher visar alla luckor', async ({ page }) => {
