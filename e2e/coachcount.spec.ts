@@ -1,0 +1,123 @@
+import { acts, addActivity, addCoaches, createMonth, expect, panel, start, test } from './helpers';
+
+// Frågetecknet: vit lapp med svart ram och rött frågetecken
+const MISSING_RED = 'rgb(224, 20, 44)';
+const WHITE = 'rgb(255, 255, 255)';
+const BLACK = 'rgb(0, 0, 0)';
+
+/** Texten på lapparna i passet, i ordning: coachnamn följt av ett "?" per coach som saknas. */
+const chips = (page: Parameters<typeof acts>[0], date: string) => acts(page, date).locator('.act-coaches .chip');
+
+test.beforeEach(async ({ page }) => {
+  await start(page);
+  await createMonth(page);
+});
+
+test('ett pass visar ett frågetecken för varje coach som saknas, efter coachnamnen', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  // Typens standard är tre coacher
+  await expect(panel(page).getByLabel('Antal coacher')).toHaveValue('3');
+  await expect(chips(page, '2026-10-13')).toHaveText(['?', '?', '?']);
+  await expect(panel(page).locator('.panel-warning')).toContainText('3 coacher saknas');
+
+  await addCoaches(page, ['Coach 6', 'Coach 4']);
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?']);
+  await expect(panel(page).locator('.panel-warning')).toContainText('1 coach saknas');
+  await expect(page.getByTestId('warning-summary')).toHaveText('1 coach saknas på 1 pass');
+  await expect(acts(page, '2026-10-13').locator('.chip-missing')).toHaveCSS('color', MISSING_RED);
+  await expect(acts(page, '2026-10-13').locator('.chip-missing')).toHaveCSS('border-top-color', BLACK);
+
+  await addCoaches(page, ['Coach 1']);
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', 'Coach 1']);
+  await expect(acts(page, '2026-10-13')).not.toHaveClass(/warn/);
+  await expect(page.getByTestId('warning-summary')).toHaveCount(0);
+});
+
+test('antalet coacher justeras på passet, 1–10, och går att ångra', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await addCoaches(page, ['Coach 6', 'Coach 4']);
+  const count = panel(page).getByLabel('Antal coacher');
+  await expect(count.locator('option')).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+
+  await count.selectOption('5');
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?', '?', '?']);
+  await expect(page.getByTestId('warning-summary')).toHaveText('3 coacher saknas på 1 pass');
+
+  // Fler coacher än antalet är tillåtet och ger varken frågetecken eller varning
+  await count.selectOption('1');
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4']);
+  await expect(acts(page, '2026-10-13')).not.toHaveClass(/warn/);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(count).toHaveValue('5');
+
+  // Tillbaka till typens antal med ett klick
+  await panel(page).getByRole('button', { name: 'Använd typens antal (3)' }).click();
+  await expect(count).toHaveValue('3');
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?']);
+  await expect(panel(page).getByRole('button', { name: /Använd typens antal/ })).toHaveCount(0);
+});
+
+test('typens antal gäller alla pass av typen som inte har fått ett eget', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await addCoaches(page, ['Coach 1']);
+  await addActivity(page, '2026-10-14', '7–9 år klass');
+  await addCoaches(page, ['Coach 2']);
+  await panel(page).getByLabel('Antal coacher').selectOption('4'); // eget antal
+  await addActivity(page, '2026-10-15', 'Red band');
+  await expect(page.getByTestId('warning-summary')).toHaveText('8 coacher saknas på 3 pass');
+
+  await page.getByRole('button', { name: 'Aktivitetstyper' }).click();
+  const dlg = page.getByTestId('types-dialog');
+  await expect(dlg.locator('[data-type-id="t6"]').getByLabel('Antal coacher')).toHaveValue('3');
+  await dlg.locator('[data-type-id="t6"]').getByLabel('Antal coacher').selectOption('1');
+  await dlg.getByRole('button', { name: 'Klar' }).click();
+
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 1']);
+  await expect(chips(page, '2026-10-14')).toHaveText(['Coach 2', '?', '?', '?']);
+  await expect(chips(page, '2026-10-15')).toHaveText(['?', '?', '?']);
+  await expect(page.getByTestId('warning-summary')).toHaveText('6 coacher saknas på 2 pass');
+
+  // Ett nytt pass av typen får det nya antalet
+  await addActivity(page, '2026-10-16', '7–9 år klass');
+  await expect(panel(page).getByLabel('Antal coacher')).toHaveValue('1');
+  await expect(chips(page, '2026-10-16')).toHaveText(['?']);
+});
+
+test('frågetecknen syns i visningsläget och i bilden, och nya luckor märks efter export', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await addCoaches(page, ['Coach 6', 'Coach 4', 'Coach 1']);
+  await addActivity(page, '2026-10-14', '7–9 år klass');
+  await addCoaches(page, ['Coach 2']);
+
+  await page.getByRole('button', { name: 'Visa', exact: true }).click();
+  const sheet = page.getByTestId('sheet');
+  await expect(sheet.locator('[data-date="2026-10-13"] .act-coaches .chip')).toHaveText(['Coach 6', 'Coach 4', 'Coach 1']);
+  await expect(sheet.locator('[data-date="2026-10-14"] .act-coaches .chip')).toHaveText(['Coach 2', '?', '?']);
+  await expect(sheet.locator('.chip-missing').first()).toHaveCSS('background-color', WHITE);
+  await expect(sheet.locator('.chip-missing').first()).toHaveCSS('color', MISSING_RED);
+  await expect(sheet.locator('.chip-missing').first()).toHaveCSS('border-top-color', BLACK);
+  await page.getByRole('button', { name: 'Redigera' }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportera PNG' }).click();
+  await downloadPromise;
+  await expect(page.locator('.month-header .badge-published')).toContainText('Publicerad');
+  await expect(page.locator('.month-header')).not.toContainText('Ändrad efter senaste export');
+
+  // En coach tas bort → ett nytt frågetecken i bilden → månaden är ändrad
+  await acts(page, '2026-10-13').click();
+  await panel(page).getByRole('button', { name: 'Ta bort Coach 1 från passet' }).click();
+  await expect(chips(page, '2026-10-13')).toHaveText(['Coach 6', 'Coach 4', '?']);
+  await expect(page.locator('.month-header')).toContainText('Ändrad efter senaste export');
+});
+
+test('kopierad månad utan coacher visar alla luckor', async ({ page }) => {
+  await addActivity(page, '2026-10-13', '7–9 år klass');
+  await addCoaches(page, ['Coach 6', 'Coach 4']);
+  await panel(page).getByLabel('Antal coacher').selectOption('2');
+  await createMonth(page, { month: 'november', copyFrom: 'Oktober 2026', withoutCoaches: true });
+  await page.getByTestId('new-month-summary').getByRole('button', { name: 'OK' }).click();
+  // Andra tisdagen i oktober (13/10) → andra tisdagen i november (10/11); passets eget antal följer med
+  await expect(page.locator('.calendar-edit .day[data-date="2026-11-10"] .act-coaches .chip')).toHaveText(['?', '?']);
+});

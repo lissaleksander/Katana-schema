@@ -6,13 +6,19 @@ import {
   buildDayIndex,
   coachPassCounts,
   computeWarnings,
+  missingCoaches,
   monthContentHash,
+  requiredCoaches,
   typeMap,
 } from './schedule';
 
 const OCT = { year: 2026, month: 10 };
 
 function data(activities: Activity[]): AppData {
+  return dataDefault(activities);
+}
+
+function dataDefault(activities: Activity[]): AppData {
   const d = createSeedData();
   d.months = [{ year: 2026, month: 10, status: 'draft' }];
   d.activities = activities;
@@ -73,10 +79,49 @@ describe('titlar', () => {
   });
 });
 
+describe('antal coacher', () => {
+  const types = typeMap(createSeedData());
+  const t6 = types.get('t6')!;
+
+  it('typens antal gäller om passet inte har ett eget', () => {
+    expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00'), t6)).toBe(3);
+    expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00'), { ...t6, coachCount: 2 })).toBe(2);
+    expect(requiredCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', [], { coachCount: 7 }), t6)).toBe(7);
+  });
+
+  it('saknade coacher blir aldrig negativt', () => {
+    expect(missingCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', []), t6)).toBe(3);
+    expect(missingCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', ['c1', 'c2']), t6)).toBe(1);
+    expect(missingCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', ['c1', 'c2', 'c3']), t6)).toBe(0);
+    expect(missingCoaches(a('1', '2026-10-13', 't6', '17:00', '18:00', ['c1', 'c2', 'c3', 'c4']), t6)).toBe(0);
+  });
+});
+
 describe('varningar (F18)', () => {
-  it('pass utan coach', () => {
-    const w = computeWarnings(data([a('1', '2026-10-13', 't6', '17:00', '18:00', [])]), OCT);
-    expect(w.get('1')?.kinds).toEqual(['noCoach']);
+  /** Alla typer behöver bara en coach, så att testerna nedan bara handlar om krockar och tider. */
+  function data(activities: Activity[]): AppData {
+    const d = dataDefault(activities);
+    for (const t of d.activityTypes) t.coachCount = 1;
+    return d;
+  }
+
+  it('coacher saknas: antalet räknas per pass', () => {
+    const w = computeWarnings(
+      dataDefault([
+        a('1', '2026-10-13', 't6', '17:00', '18:00', []),
+        a('2', '2026-10-14', 't6', '17:00', '18:00', ['c1', 'c2']),
+        a('3', '2026-10-15', 't6', '17:00', '18:00', ['c1', 'c2', 'c3']),
+        a('4', '2026-10-16', 't6', '17:00', '18:00', ['c1'], { coachCount: 1 }),
+        a('camp', '2026-10-19', 't25', '08:00', '15:30', ['c1'], { endDate: '2026-10-23' }),
+      ]),
+      OCT,
+    );
+    expect(w.get('1')).toEqual({ kinds: ['missingCoach'], missingCoaches: 3, overlapCoachIds: [] });
+    expect(w.get('2')?.missingCoaches).toBe(1);
+    expect(w.has('3')).toBe(false);
+    expect(w.has('4')).toBe(false);
+    // Ett läger över flera dagar räknas en gång
+    expect(w.get('camp')).toEqual({ kinds: ['missingCoach'], missingCoaches: 2, overlapCoachIds: [] });
   });
 
   it('samma coach på överlappande pass, men inte på pass som bara möts', () => {
@@ -89,7 +134,7 @@ describe('varningar (F18)', () => {
       ]),
       OCT,
     );
-    expect(w.get('1')).toEqual({ kinds: ['overlap'], overlapCoachIds: ['c1'] });
+    expect(w.get('1')).toEqual({ kinds: ['overlap'], missingCoaches: 0, overlapCoachIds: ['c1'] });
     expect(w.get('2')?.kinds).toEqual(['overlap']);
     expect(w.has('3')).toBe(false);
     expect(w.has('4')).toBe(false);

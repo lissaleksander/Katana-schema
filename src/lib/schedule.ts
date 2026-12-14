@@ -1,4 +1,4 @@
-import type { Activity, ActivityType, AppData, Category, Coach, Lang } from '../types';
+import { DEFAULT_COACH_COUNT, type Activity, type ActivityType, type AppData, type Category, type Coach, type Lang } from '../types';
 import { isDateInMonth, monthDates, timeToMinutes, type YearMonth } from './dates';
 
 export type TypeMap = Map<string, ActivityType>;
@@ -88,32 +88,50 @@ export function buildDayIndex(data: AppData, ym: YearMonth): Map<string, Activit
   return index;
 }
 
-export type WarningKind = 'noCoach' | 'overlap' | 'endBeforeStart';
+/** Antal coacher passet ska ha: passets eget antal om det finns, annars typens. */
+export function requiredCoaches(a: Activity, t: ActivityType | undefined): number {
+  return a.coachCount ?? t?.coachCount ?? DEFAULT_COACH_COUNT;
+}
+
+/** Antal coacher som saknas på passet (aldrig negativt; fler coacher än antalet är tillåtet). */
+export function missingCoaches(a: Activity, t: ActivityType | undefined): number {
+  return Math.max(0, requiredCoaches(a, t) - a.coachIds.length);
+}
+
+export type WarningKind = 'missingCoach' | 'overlap' | 'endBeforeStart';
 
 export interface ActivityWarnings {
   kinds: WarningKind[];
+  /** Antal coacher som saknas på passet */
+  missingCoaches: number;
   /** Coacher som har ett annat pass samtidigt */
   overlapCoachIds: string[];
 }
 
-/** Varningar (bara i redigeringsläget): pass utan coach, coach på två överlappande pass, fel tider. */
+/** Varningar (bara i redigeringsläget): coacher saknas, coach på två överlappande pass, fel tider. */
 export function computeWarnings(data: AppData, ym: YearMonth): Map<string, ActivityWarnings> {
   const result = new Map<string, ActivityWarnings>();
   const get = (id: string) => {
     let w = result.get(id);
     if (!w) {
-      w = { kinds: [], overlapCoachIds: [] };
+      w = { kinds: [], missingCoaches: 0, overlapCoachIds: [] };
       result.set(id, w);
     }
     return w;
   };
+  const types = typeMap(data);
   const index = buildDayIndex(data, ym);
   const seen = new Set<string>();
   for (const list of index.values()) {
     for (const a of list) {
       if (seen.has(a.id)) continue;
       seen.add(a.id);
-      if (a.coachIds.length === 0) get(a.id).kinds.push('noCoach');
+      const missing = missingCoaches(a, types.get(a.typeId));
+      if (missing > 0) {
+        const w = get(a.id);
+        w.kinds.push('missingCoach');
+        w.missingCoaches = missing;
+      }
       if (timeToMinutes(a.end) <= timeToMinutes(a.start)) get(a.id).kinds.push('endBeforeStart');
     }
     for (let i = 0; i < list.length; i++) {
@@ -168,16 +186,23 @@ export function monthContentHash(data: AppData, ym: YearMonth): string {
   for (const [date, list] of buildDayIndex(data, ym)) {
     days.push([
       date,
-      list.map((a) => [
-        a.start,
-        a.end,
-        activityTitle(a, types.get(a.typeId), lang),
-        a.note ?? '',
-        a.coachIds.map((id) => {
-          const c = coaches.get(id);
-          return c ? [c.name, c.color, c.textColor ?? ''] : id;
-        }),
-      ]),
+      list.map((a) => {
+        const row: unknown[] = [
+          a.start,
+          a.end,
+          activityTitle(a, types.get(a.typeId), lang),
+          a.note ?? '',
+          a.coachIds.map((id) => {
+            const c = coaches.get(id);
+            return c ? [c.name, c.color, c.textColor ?? ''] : id;
+          }),
+        ];
+        // Frågetecknen syns i bilden. Läggs bara till när något saknas, så att fullbemannade
+        // månader som exporterats före version 2 behåller sitt fingeravtryck.
+        const missing = missingCoaches(a, types.get(a.typeId));
+        if (missing > 0) row.push(missing);
+        return row;
+      }),
     ]);
   }
   return hashString(

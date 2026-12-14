@@ -25,6 +25,7 @@ import {
   removeCoachFromActivity,
   replaceCoachInPeriod,
   select,
+  setActivityCoachCount,
   toggleCoachOnActivity,
   undo,
   updateActivity,
@@ -362,14 +363,67 @@ describe('coacher och typer', () => {
 
   it('aktivitetstyper (F10)', () => {
     createMonth(OCT, { kind: 'empty' });
-    const id = addActivityType({ nameSv: 'Testklass', nameEn: '', category: 'class', start: '10:00', end: '11:00', active: true });
+    const id = addActivityType({ nameSv: 'Testklass', nameEn: '', category: 'class', start: '10:00', end: '11:00', coachCount: 3, active: true });
     const used = addActivity('2026-10-13', id)!;
     updateActivityType(id, { category: 'party' });
     expect(S().data.activities.find((a) => a.id === used)?.party).toEqual({ contact: '' });
     expect(deleteActivityType(id)).toBe('deactivated');
-    const unused = addActivityType({ nameSv: 'Oanvänd', nameEn: '', category: 'other', start: '10:00', end: '11:00', active: true });
+    const unused = addActivityType({ nameSv: 'Oanvänd', nameEn: '', category: 'other', start: '10:00', end: '11:00', coachCount: 3, active: true });
     expect(deleteActivityType(unused)).toBe('deleted');
     expectValid();
+  });
+});
+
+describe('antal coacher per pass', () => {
+  const count = (id: string) => S().data.activities.find((a) => a.id === id)?.coachCount;
+
+  it('passet följer typens antal tills det får ett eget', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    expect(count(id)).toBeUndefined();
+    setActivityCoachCount(id, 5);
+    expect(count(id)).toBe(5);
+    // Typens antal ändras: passet med eget antal påverkas inte
+    updateActivityType('t6', { coachCount: 2 });
+    expect(count(id)).toBe(5);
+    expectValid();
+  });
+
+  it('samma antal som typen sparas inte på passet, och går att ångra', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    setActivityCoachCount(id, 1);
+    setActivityCoachCount(id, 3); // typens antal
+    expect(count(id)).toBeUndefined();
+    undo();
+    expect(count(id)).toBe(1);
+    expectValid();
+  });
+
+  it('antal utanför 1–10 ignoreras', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    for (const n of [0, 11, 2.5, Number.NaN]) setActivityCoachCount(id, n);
+    expect(count(id)).toBeUndefined();
+  });
+
+  it('eget antal följer med när passet kopieras till andra dagar', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    setActivityCoachCount(id, 4);
+    copyActivityToDates(id, ['2026-10-14']);
+    expect(S().data.activities.map((a) => a.coachCount)).toEqual([4, 4]);
+  });
+
+  it('en exporterad månad räknas som ändrad när en coach börjar saknas', () => {
+    createMonth(OCT, { kind: 'empty' });
+    const id = addActivity('2026-10-13', 't6')!;
+    for (const c of ['c1', 'c2', 'c3']) addCoachToActivity(id, c);
+    const full = monthContentHash(S().data, OCT);
+    setActivityCoachCount(id, 4);
+    expect(monthContentHash(S().data, OCT)).not.toBe(full);
+    setActivityCoachCount(id, 2); // fler coacher än antalet syns inte i bilden
+    expect(monthContentHash(S().data, OCT)).toBe(full);
   });
 });
 

@@ -1,6 +1,15 @@
 import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
-import type { Activity, ActivityType, AppData, Coach, Lang, Settings } from '../types';
+import {
+  MAX_COACH_COUNT,
+  MIN_COACH_COUNT,
+  type Activity,
+  type ActivityType,
+  type AppData,
+  type Coach,
+  type Lang,
+  type Settings,
+} from '../types';
 import { createSeedData } from '../lib/seed';
 import {
   addDays,
@@ -406,6 +415,21 @@ export function updateActivity(id: string, patch: ActivityPatch, coalesceKey?: s
     },
     { coalesceKey },
   );
+}
+
+/**
+ * Sätter hur många coacher passet ska ha. Samma antal som typen sparas inte på passet,
+ * så att passet fortsätter följa typen om typens antal ändras senare.
+ */
+export function setActivityCoachCount(id: string, count: number) {
+  if (!Number.isInteger(count) || count < MIN_COACH_COUNT || count > MAX_COACH_COUNT) return;
+  commit((d) => {
+    const a = findActivity(d, id);
+    if (!a) return;
+    const type = d.activityTypes.find((t) => t.id === a.typeId);
+    if (type && type.coachCount === count) delete a.coachCount;
+    else a.coachCount = count;
+  });
 }
 
 /** Byter typ. Slutdatum finns bara för läger och kalasuppgifter bara för kalas. */

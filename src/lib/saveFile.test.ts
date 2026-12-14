@@ -13,7 +13,7 @@ function sample(): AppData {
     { year: 2026, month: 11, status: 'draft' },
   ];
   d.activities = [
-    { id: 'a1', date: '2026-11-03', start: '17:00', end: '18:00', typeId: 't6', coachIds: ['c1', 'c2'], note: 'Ta med vatten' },
+    { id: 'a1', date: '2026-11-03', start: '17:00', end: '18:00', typeId: 't6', coachIds: ['c1', 'c2'], coachCount: 5, note: 'Ta med vatten' },
     { id: 'a2', date: '2026-10-26', endDate: '2026-10-30', start: '08:00', end: '15:30', typeId: 't25', coachIds: [] },
     { id: 'a3', date: '2026-10-10', start: '08:30', end: '12:00', typeId: 't24', coachIds: ['c3'], customTitle: 'Kalas Lisa', party: { contact: 'a@b.se', age: 8, childCount: 14, note: 'Vegansk mat' } },
   ];
@@ -50,11 +50,26 @@ describe('sparfil', () => {
     expect(d.activities).toHaveLength(1);
   });
 
+  it('uppgraderar en fil i version 1: typerna får tre coacher och passen följer typen', () => {
+    const v1 = JSON.parse(serializeData(sample())) as { version: number; activityTypes: Record<string, unknown>[]; activities: Record<string, unknown>[] };
+    v1.version = 1;
+    for (const t of v1.activityTypes) delete t.coachCount;
+    for (const a of v1.activities) delete a.coachCount;
+    const d = parseSaveFile(JSON.stringify(v1));
+    expect(d.version).toBe(2);
+    expect(d.activityTypes.every((t) => t.coachCount === 3)).toBe(true);
+    expect(d.activities.every((a) => a.coachCount === undefined)).toBe(true);
+    // Allt annat är orört
+    const expected = sample();
+    delete expected.activities[0].coachCount;
+    expect(d).toEqual(expected);
+  });
+
   it('avvisar sådant som inte är en sparfil', () => {
     expectError('inte json', 'file.errorNotJson');
     expectError('[]', 'file.errorNotSaveFile');
     expectError('{"hello":1}', 'file.errorNotSaveFile');
-    expectError(JSON.stringify({ ...sample(), version: 2 }), 'file.errorNewerVersion');
+    expectError(JSON.stringify({ ...sample(), version: 3 }), 'file.errorNewerVersion');
   });
 
   it('avvisar trasiga referenser och värden', () => {
@@ -75,6 +90,11 @@ describe('sparfil', () => {
     bad((d) => d.months.push({ year: 2026, month: 10, status: 'draft' }));
     bad((d) => (d.months[0].month = 13));
     bad((d) => (d.activities[2].party!.age = -1));
+    bad((d) => (d.activityTypes[0].coachCount = 0));
+    bad((d) => (d.activityTypes[0].coachCount = 11));
+    bad((d) => delete (d.activityTypes[0] as { coachCount?: number }).coachCount);
+    bad((d) => (d.activities[0].coachCount = 2.5));
+    bad((d) => (d.activities[0].coachCount = 11));
   });
 
   it('felet pekar ut vilken post som är fel', () => {

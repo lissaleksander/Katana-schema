@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { CATEGORIES, type Activity, type ActivityType } from '../types';
+import { CATEGORIES, COACH_COUNTS, type Activity, type ActivityType } from '../types';
 import { addDays, monthDates, type YearMonth } from '../lib/dates';
-import { coachMap, computeWarnings, typeName } from '../lib/schedule';
+import { coachMap, computeWarnings, missingCoaches, requiredCoaches, typeName } from '../lib/schedule';
 import { formatDateShort, useT } from '../i18n';
 import {
   addCoachToActivity,
@@ -11,12 +11,13 @@ import {
   moveCoachInActivity,
   openDialog,
   removeCoachFromActivity,
+  setActivityCoachCount,
   showUndoToast,
   updateActivity,
   updateParty,
   useStore,
 } from '../store/store';
-import { CoachChip, TimeField } from './common';
+import { CoachChip, MissingCoachChip, TimeField } from './common';
 import { warningText } from './MonthCalendar';
 
 export function SidePanel({ ym }: { ym: YearMonth }) {
@@ -44,6 +45,9 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
   const type = data.activityTypes.find((x) => x.id === a.typeId);
   const [pickerOpen, setPickerOpen] = useState(false);
   const warnings = useMemo(() => computeWarnings(data, ym).get(a.id), [data, ym, a.id]);
+
+  const needed = requiredCoaches(a, type);
+  const missing = missingCoaches(a, type);
 
   const dates = monthDates(ym);
   const isCamp = type?.category === 'camp';
@@ -146,9 +150,30 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
       </div>
 
       <div className="field">
+        <label htmlFor="f-coachcount">{t('panel.coachCount')}</label>
+        <select
+          id="f-coachcount"
+          className="count-select"
+          value={needed}
+          onChange={(e) => setActivityCoachCount(a.id, Number(e.target.value))}
+        >
+          {COACH_COUNTS.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        {type && type.coachCount !== needed && (
+          <button type="button" className="link-btn small" onClick={() => setActivityCoachCount(a.id, type.coachCount)}>
+            {t('panel.useDefaultCoachCount', { count: type.coachCount })}
+          </button>
+        )}
+      </div>
+
+      <div className="field">
         <span className="label">{t('panel.coaches')}</span>
         <ul className="panel-coaches" aria-label={t('panel.coaches')}>
-          {a.coachIds.length === 0 && <li className="muted small">{t('panel.noCoaches')}</li>}
+          {a.coachIds.length === 0 && missing === 0 && <li className="muted small">{t('panel.noCoaches')}</li>}
           {a.coachIds.map((id, i) => {
             const c = coaches.get(id);
             if (!c) return null;
@@ -187,6 +212,11 @@ function ActivityEditor({ activity: a, ym }: { activity: Activity; ym: YearMonth
               </li>
             );
           })}
+          {Array.from({ length: missing }, (_, i) => (
+            <li key={`missing-${i}`}>
+              <MissingCoachChip label={t('calendar.missingCoach')} />
+            </li>
+          ))}
         </ul>
         <button
           type="button"

@@ -66,10 +66,10 @@ describe('copyMonth (F3)', () => {
     expect(copyMonth(src, OCT, NOV, { withoutCoaches: true }, ids).activities[0].coachIds).toEqual([]);
   });
 
-  it('behåller tid, egen titel och anteckning men får nytt id', () => {
-    const a = act('2026-10-06', 't6', ['c1'], { start: '18:15', end: '19:15', customTitle: 'Halloweenpass', note: 'Utklädnad' });
+  it('behåller tid, egen titel, anteckning och antal coacher men får nytt id', () => {
+    const a = act('2026-10-06', 't6', ['c1'], { start: '18:15', end: '19:15', customTitle: 'Halloweenpass', note: 'Utklädnad', coachCount: 5 });
     const r = copyMonth(dataWith([a]), OCT, NOV, { withoutCoaches: false }, ids);
-    expect(r.activities[0]).toMatchObject({ start: '18:15', end: '19:15', customTitle: 'Halloweenpass', note: 'Utklädnad', typeId: 't6' });
+    expect(r.activities[0]).toMatchObject({ start: '18:15', end: '19:15', customTitle: 'Halloweenpass', note: 'Utklädnad', typeId: 't6', coachCount: 5 });
     expect(r.activities[0].id).not.toBe(a.id);
   });
 

@@ -82,6 +82,7 @@ export function copyMonth(
     for (const date of targets) {
       summary.removedInactiveCoaches += removed;
       const copy: Activity = { id: makeId(), date, start: a.start, end: a.end, typeId: a.typeId, coachIds: [...coachIds] };
+      if (a.coachCount != null) copy.coachCount = a.coachCount;
       if (a.customTitle) copy.customTitle = a.customTitle;
       if (a.note) copy.note = a.note;
       out.push(copy);

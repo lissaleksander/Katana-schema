@@ -24,6 +24,15 @@ export function CoachChip({
   );
 }
 
+/** Frågetecknet som visas för varje coach som saknas på ett pass. */
+export function MissingCoachChip({ label }: { label: string }) {
+  return (
+    <span className="chip chip-missing" role="img" aria-label={label} title={label}>
+      ?
+    </span>
+  );
+}
+
 /** Modal ovanpå appen, byggd på <dialog> så att Esc och fokus fungerar som väntat. */
 export function Modal({
   title,

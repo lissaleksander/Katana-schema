@@ -1,4 +1,4 @@
-import type { ActivityType, AppData, Category, Coach } from '../types';
+import { DATA_VERSION, DEFAULT_COACH_COUNT, type ActivityType, type AppData, type Category, type Coach } from '../types';
 
 // Startdata enligt designdokumentet: 15 platshållarcoacher och 25 aktivitetstyper.
 
@@ -48,13 +48,14 @@ export function seedActivityTypes(): ActivityType[] {
     category,
     start,
     end,
+    coachCount: DEFAULT_COACH_COUNT,
     active: true,
   }));
 }
 
 export function createSeedData(): AppData {
   return {
-    version: 1,
+    version: DATA_VERSION,
     settings: { gymName: 'Katana Parkour', exportLang: 'sv' },
     coaches: seedCoaches(),
     activityTypes: seedActivityTypes(),

@@ -12,6 +12,10 @@ och i en sparfil (`.json`) som är backupen.
   Vid kopiering visas en sammanfattning, t.ex. ”124 aktiviteter kopierade, 3 kalas hoppades över”.
 - **Lägga till pass**: hovra över en dag → `+` → välj typ (sök genom att skriva, Enter väljer första).
   Tiden fylls i från typen. Lägg till coacher i panelen till höger.
+- **Antal coacher**: varje aktivitetstyp har ett antal coacher (1–10, standard 3) som ställs in under
+  *Aktivitetstyper*. Ett enskilt pass kan få ett eget antal i panelen till höger. För varje coach som
+  saknas visas ett rött `?` efter coachnamnen, både i redigeringen och i den exporterade bilden. Fler
+  coacher än antalet är tillåtet.
 - **Byta coach på ett pass**: klicka på passet → klicka bort en namnlapp i panelen → klicka på en coach i
   vänsterlistan (den läggs till på det valda passet).
 - **Snabbtilldelning**: utan valt pass (tryck `Esc`), klicka på en coach i vänsterlistan → klicka på pass för
@@ -79,6 +83,13 @@ Första gången webbläsartesterna körs: `npx playwright install chromium`.
 Ändras sparfilens format: höj `DATA_VERSION` i `src/types.ts` och lägg till en uppgradering i
 `migrate()` i `src/lib/saveFile.ts`, så att gamla filer fortfarande kan öppnas.
 
+Formatets versioner:
+
+- **1**: första versionen.
+- **2**: antal coacher (`coachCount`) på aktivitetstyper och, om passet har ett eget antal, på pass.
+  Filer i version 1 får 3 coacher på alla typer när de öppnas. En fil i version 2 kan inte öppnas i en
+  app som ännu inte laddats om till den nya versionen; den visar då ”nyare version av appen”.
+
 ## Publicera
 
 `npm run build` ger statiska filer i `dist/` som kan läggas på valfri statisk hosting
@@ -98,6 +109,9 @@ Saker som designdokumentet inte bestämde helt:
 - **Kopiering av månad** hoppar även över pass vars aktivitetstyp är inaktiv, och inaktiva coacher följer
   inte med. Båda redovisas i sammanfattningen.
 - **Kopiera till dagar (F8)** hoppar över dagar där samma pass (typ och tid) redan finns.
+- **Antal coacher på ett pass** sparas bara på passet om det skiljer sig från typens antal. Övriga pass
+  följer typen, även bakåt i tiden: ändras typens antal kan redan exporterade månader få nya frågetecken
+  och visas då som ”Ändrad efter senaste export”.
 - **Ordning i dagrutan**: kalas först, sedan alla pass på starttid, öppet gym sist.
 - **Kalas** visar ”Kalas 8 år” / ”Party 8 YO”. Kontakt och kalasanteckning syns bara i appen.
 - **Läger** som börjar i en månad och slutar i nästa syns i båda månaderna; det ”hör till” startmånaden.
@@ -115,9 +129,10 @@ Saker som designdokumentet inte bestämde helt:
 
 ## Testat
 
-- 78 enhetstester: datum (skottår, sommartid, månadsgränser), alla kopieringsregler, sparfilens
-  validering, ångra/gör om, varningar, översättningar (samma nycklar och platshållare på båda språken).
-- 47 webbläsartester i Chromium som går igenom alla funktioner F1–F18 via gränssnittet, inklusive att
+- 86 enhetstester: datum (skottår, sommartid, månadsgränser), alla kopieringsregler, sparfilens
+  validering och uppgradering från version 1, ångra/gör om, varningar, antal coacher, översättningar
+  (samma nycklar och platshållare på båda språken).
+- 53 webbläsartester i Chromium som går igenom alla funktioner F1–F18 och antal coacher via gränssnittet, inklusive att
   PNG-filen är 2400 px bred, att kalasets e-post aldrig hamnar i bilden, att sparfilen går att öppna i en
   annan webbläsare, offline-läge, skadad data och att varje test är fritt från fel i konsolen.
 - En oberoende kodgranskning gjordes; alla fynd är åtgärdade och har fått egna tester.

@@ -1,6 +1,9 @@
 import {
   CATEGORIES,
   DATA_VERSION,
+  DEFAULT_COACH_COUNT,
+  MAX_COACH_COUNT,
+  MIN_COACH_COUNT,
   type Activity,
   type ActivityType,
   type AppData,
@@ -45,6 +48,10 @@ function optNonNegInt(v: unknown, what: string, i: number): number | undefined {
   if (v == null || v === '') return undefined;
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 999) fail(what, i);
   return v;
+}
+
+function isCoachCount(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= MIN_COACH_COUNT && v <= MAX_COACH_COUNT;
 }
 
 function bool(v: unknown, fallback: boolean): boolean {
@@ -93,6 +100,7 @@ function parseType(v: unknown, i: number): ActivityType {
   if (!isObj(v)) fail('activityType', i);
   if (!CATEGORIES.includes(v.category as never)) fail('activityType', i);
   if (!isValidTime(v.start) || !isValidTime(v.end)) fail('activityType', i);
+  if (!isCoachCount(v.coachCount)) fail('activityType', i);
   return {
     id: str(v.id, 'activityType', i, { nonEmpty: true }),
     nameSv: str(v.nameSv, 'activityType', i, { nonEmpty: true }),
@@ -100,6 +108,7 @@ function parseType(v: unknown, i: number): ActivityType {
     category: v.category as ActivityType['category'],
     start: v.start,
     end: v.end,
+    coachCount: v.coachCount,
     active: bool(v.active, true),
   };
 }
@@ -152,6 +161,10 @@ function parseActivity(v: unknown, i: number, typeIds: Set<string>, coachIds: Se
   if (v.endDate != null && v.endDate !== '') {
     if (!isValidISODate(v.endDate) || v.endDate < v.date) fail('activity', i);
     if (v.endDate > v.date) a.endDate = v.endDate;
+  }
+  if (v.coachCount != null) {
+    if (!isCoachCount(v.coachCount)) fail('activity', i);
+    a.coachCount = v.coachCount;
   }
   if (typeof v.customTitle === 'string' && v.customTitle.trim()) a.customTitle = v.customTitle;
   if (typeof v.note === 'string' && v.note.trim()) a.note = v.note;
@@ -207,7 +220,18 @@ export function parseSaveFile(text: string): AppData {
   };
 }
 
-/** Uppgraderar äldre filformat. Version 1 är den första, så än finns inget att göra. */
-function migrate(raw: Obj, _version: number): Obj {
-  return raw;
+/** Uppgraderar äldre filformat steg för steg till det nuvarande. */
+function migrate(raw: Obj, version: number): Obj {
+  let out = raw;
+  if (version < 2) {
+    // Version 2: varje aktivitetstyp har ett antal coacher. Äldre filer får standardantalet,
+    // och passen följer typen eftersom de saknar eget antal.
+    out = {
+      ...out,
+      activityTypes: (out.activityTypes as unknown[]).map((t) =>
+        isObj(t) && t.coachCount == null ? { ...t, coachCount: DEFAULT_COACH_COUNT } : t,
+      ),
+    };
+  }
+  return out;
 }

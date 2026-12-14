@@ -34,9 +34,10 @@ test('spara fil och öppna den i en annan webbläsare (F13)', async ({ page, bro
 
   const text = await saveViaDownload(page);
   const json = JSON.parse(text);
-  expect(json.version).toBe(1);
+  expect(json.version).toBe(2);
   expect(json.coaches).toHaveLength(15);
   expect(json.activityTypes).toHaveLength(25);
+  expect(json.activityTypes.every((t: { coachCount: number }) => t.coachCount === 3)).toBe(true);
   expect(json.months).toEqual([{ year: 2026, month: 10, status: 'draft' }]);
   expect(json.activities).toHaveLength(1);
   expect(json.activities[0]).toMatchObject({ date: '2026-10-13', start: '17:00', end: '18:00', typeId: 't6', coachIds: ['c6', 'c4'] });
@@ -56,6 +57,28 @@ test('spara fil och öppna den i en annan webbläsare (F13)', async ({ page, bro
   expect(await chipNames(acts(page2, '2026-10-13'))).toEqual(['Coach 6', 'Coach 4']);
   await expect(toast(page2)).toContainText('Läste in backup.json');
   await ctx2.close();
+});
+
+test('en sparfil från version 1 öppnas: typerna får tre coacher och passen visar vad som saknas', async ({ page }) => {
+  await withoutFileSystemAccess(page);
+  await start(page);
+  const v1 = {
+    version: 1,
+    coaches: [{ id: 'c1', name: 'Elton', color: '#22C55E', active: true }],
+    activityTypes: [{ id: 't1', nameSv: '7–9 år klass', nameEn: '', category: 'class', start: '17:00', end: '18:00', active: true }],
+    months: [{ year: 2026, month: 10, status: 'draft' }],
+    activities: [{ id: 'a1', date: '2026-10-13', start: '17:00', end: '18:00', typeId: 't1', coachIds: ['c1'] }],
+  };
+  await openFile(page, 'gammal.json', JSON.stringify(v1));
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Ersätt' }).click();
+  await expect(toast(page)).toContainText('Läste in gammal.json');
+  await expect(acts(page, '2026-10-13').locator('.act-coaches .chip')).toHaveText(['Elton', '?', '?']);
+
+  // Sparas den igen är den i det nya formatet
+  const json = JSON.parse(await saveViaDownload(page));
+  expect(json.version).toBe(2);
+  expect(json.activityTypes[0].coachCount).toBe(3);
+  expect(json.activities[0].coachCount).toBeUndefined();
 });
 
 test('öppna fil kan avbrytas och ångras', async ({ page }) => {

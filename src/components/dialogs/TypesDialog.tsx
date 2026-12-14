@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATEGORIES, type Category } from '../../types';
+import { CATEGORIES, COACH_COUNTS, DEFAULT_COACH_COUNT, type Category } from '../../types';
 import { useT } from '../../i18n';
 import {
   addActivityType,
@@ -39,6 +39,7 @@ export function TypesDialog() {
       category: 'class',
       start: '17:00',
       end: '18:00',
+      coachCount: DEFAULT_COACH_COUNT,
       active: true,
     });
     setFocusId(id);
@@ -73,6 +74,7 @@ export function TypesDialog() {
           <span role="columnheader">{t('types.nameEn')}</span>
           <span role="columnheader">{t('types.category')}</span>
           <span role="columnheader">{t('types.defaultTime')}</span>
+          <span role="columnheader">{t('types.coachCount')}</span>
           <span role="columnheader">{t('types.active')}</span>
           <span role="columnheader" />
         </div>
@@ -112,6 +114,17 @@ export function TypesDialog() {
                 –
                 <TimeField label={t('panel.end')} value={x.end} onCommit={(v) => updateActivityType(x.id, { end: v })} />
               </span>
+              <select
+                aria-label={t('panel.coachCount')}
+                value={x.coachCount}
+                onChange={(e) => updateActivityType(x.id, { coachCount: Number(e.target.value) })}
+              >
+                {COACH_COUNTS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
               <input
                 type="checkbox"
                 aria-label={t('types.active')}

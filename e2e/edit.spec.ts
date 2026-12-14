@@ -274,13 +274,17 @@ test('kalas: ålder i titeln, e-post vid hovring och kopiering (F15)', async ({ 
   await expect(day(page, '2026-10-10')).not.toContainText('Vegansk');
 });
 
-test('varningar: pass utan coach och coach på överlappande pass (F18)', async ({ page }) => {
+test('varningar: coacher saknas och coach på överlappande pass (F18)', async ({ page }) => {
   await addActivity(page, '2026-10-13', '7–9 år klass');
   await expect(acts(page, '2026-10-13')).toHaveClass(/warn/);
-  await expect(page.getByTestId('warning-summary')).toHaveText('1 pass utan coach');
+  await expect(page.getByTestId('warning-summary')).toHaveText('3 coacher saknas på 1 pass');
+  await panel(page).getByLabel('Antal coacher').selectOption('1');
+  await expect(page.getByTestId('warning-summary')).toHaveText('1 coach saknas på 1 pass');
   await addCoaches(page, ['Coach 1']);
   await expect(acts(page, '2026-10-13')).not.toHaveClass(/warn/);
+  await expect(page.getByTestId('warning-summary')).toHaveCount(0);
   await addActivity(page, '2026-10-13', '7–9 år tjejklass'); // samma tid 17–18
+  await panel(page).getByLabel('Antal coacher').selectOption('1');
   await addCoaches(page, ['Coach 1']);
   await expect(acts(page, '2026-10-13').nth(0)).toHaveClass(/warn/);
   await expect(acts(page, '2026-10-13').nth(1)).toHaveClass(/warn/);

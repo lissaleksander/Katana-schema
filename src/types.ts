@@ -23,8 +23,16 @@ export interface ActivityType {
   /** Standardtid "HH:MM" */
   start: string;
   end: string;
+  /** Hur många coacher ett pass av typen ska ha (1–10) */
+  coachCount: number;
   active: boolean;
 }
+
+export const MIN_COACH_COUNT = 1;
+export const MAX_COACH_COUNT = 10;
+export const DEFAULT_COACH_COUNT = 3;
+/** Valbara antal coacher: 1, 2 … 10 */
+export const COACH_COUNTS = Array.from({ length: MAX_COACH_COUNT - MIN_COACH_COUNT + 1 }, (_, i) => MIN_COACH_COUNT + i);
 
 export type MonthStatus = 'draft' | 'published';
 
@@ -59,6 +67,8 @@ export interface Activity {
   customTitle?: string;
   /** Ordningen styr ordningen på namnlapparna */
   coachIds: string[];
+  /** Antal coacher just det här passet ska ha (1–10). Saknas det gäller typens antal. */
+  coachCount?: number;
   note?: string;
   party?: PartyDetails;
 }
@@ -71,7 +81,7 @@ export interface Settings {
 }
 
 export interface AppData {
-  version: 1;
+  version: 2;
   settings: Settings;
   coaches: Coach[];
   activityTypes: ActivityType[];
@@ -79,4 +89,5 @@ export interface AppData {
   activities: Activity[];
 }
 
-export const DATA_VERSION = 1 as const;
+/** Version 2: antal coacher per aktivitetstyp och pass (`coachCount`). */
+export const DATA_VERSION = 2 as const;

@@ -180,7 +180,8 @@ function MonthHeader({ ym }: { ym: YearMonth }) {
   const uiLang = useStore((s) => s.uiLang);
   const data = useStore((s) => s.data);
   const warnings = useMemo(() => computeWarnings(data, ym), [data, ym]);
-  const noCoach = [...warnings.values()].filter((w) => w.kinds.includes('noCoach')).length;
+  const missingPasses = [...warnings.values()].filter((w) => w.missingCoaches > 0);
+  const missingTotal = missingPasses.reduce((sum, w) => sum + w.missingCoaches, 0);
   const overlap = [...warnings.values()].filter((w) => w.kinds.includes('overlap')).length;
 
   const remove = async () => {
@@ -198,10 +199,15 @@ function MonthHeader({ ym }: { ym: YearMonth }) {
     <div className="month-header">
       <h1>{monthTitle(ym, uiLang)}</h1>
       <StatusBadge ym={ym} />
-      {(noCoach > 0 || overlap > 0) && (
+      {(missingTotal > 0 || overlap > 0) && (
         <span className="badge badge-warn" data-testid="warning-summary">
           {[
-            noCoach ? t('warning.summaryNoCoach', { count: noCoach }) : '',
+            missingTotal
+              ? t(missingPasses.length === 1 ? 'warning.summaryMissingOnePass' : 'warning.summaryMissing', {
+                  count: missingTotal,
+                  passes: missingPasses.length,
+                })
+              : '',
             overlap ? t('warning.summaryOverlap', { count: overlap }) : '',
           ]
             .filter(Boolean)

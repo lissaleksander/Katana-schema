@@ -9,6 +9,8 @@
   --accent: #2a74d4;
   --accent-soft: #e8f0fc;
   --danger: #d43a3a;
+  --missing: #e0142c;
+  --missing-frame: #000000;
   --warn: #f2b705;
   --warn-soft: #fff6d6;
   --radius: 12px;
@@ -495,6 +497,31 @@ h3 {
 .chip-conflict {
   outline: 2px dashed #c98a00;
   outline-offset: 1px;
+}
+
+/* Frågetecken för en coach som saknas – syns både i redigeringen och i exportbilden */
+.chip-missing {
+  justify-content: center;
+  min-width: 2.2em;
+  /* Vit med tjock svart ram och rött frågetecken */
+  background-color: #fff;
+  border-color: var(--missing-frame);
+  border-width: 2.5px;
+  color: var(--missing);
+  font-weight: 800;
+}
+
+/* I redigeringen har namnlapparna en tunnare kant; frågetecknet behåller sin tjocka ram */
+.calendar-edit .act-coaches .chip.chip-missing {
+  border-width: 2.5px;
+}
+
+.panel-coaches .chip.chip-missing {
+  padding: 3px 12px;
+}
+
+.count-select {
+  width: 80px;
 }
 
 .calendar {
@@ -1242,7 +1269,7 @@ input[type='color'] {
 
 .types-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.3fr) minmax(150px, 1.3fr) 120px 170px 50px 32px;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(150px, 1.3fr) 120px 170px 70px 50px 32px;
   gap: 8px;
   align-items: center;
 }

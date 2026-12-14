@@ -7,6 +7,7 @@ import {
   coachMap,
   computeWarnings,
   formatTimeRange,
+  missingCoaches,
   typeMap,
   type ActivityWarnings,
 } from '../lib/schedule';
@@ -19,7 +20,7 @@ import {
   useStore,
 } from '../store/store';
 import { formatDateShort, translate, weekdayShort } from '../i18n';
-import { CoachChip } from './common';
+import { CoachChip, MissingCoachChip } from './common';
 
 const DRAG_TYPE = 'application/x-katana-activity';
 
@@ -114,6 +115,7 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
                   {index.get(date)!.map((a) => {
                     const type = types.get(a.typeId);
                     const w: ActivityWarnings | undefined = warnings.get(a.id);
+                    const missing = missingCoaches(a, type);
                     const hasAssign = assignCoachId ? a.coachIds.includes(assignCoachId) : false;
                     const cls = [
                       'act',
@@ -153,7 +155,7 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
                             }
                           : {})}
                       >
-                        {a.coachIds.length > 0 && (
+                        {(a.coachIds.length > 0 || missing > 0) && (
                           <div className="act-coaches">
                             {a.coachIds.map((cid) => {
                               const c = coaches.get(cid);
@@ -165,6 +167,9 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
                                 />
                               ) : null;
                             })}
+                            {Array.from({ length: missing }, (_, i) => (
+                              <MissingCoachChip key={`missing-${i}`} label={translate(lang, 'calendar.missingCoach')} />
+                            ))}
                           </div>
                         )}
                         <div className="act-text">
@@ -205,7 +210,9 @@ export const MonthCalendar = memo(function MonthCalendar({ ym, lang, variant }: 
 
 export function warningText(w: ActivityWarnings, coaches: ReturnType<typeof coachMap>, lang: Lang): string {
   const parts: string[] = [];
-  if (w.kinds.includes('noCoach')) parts.push(translate(lang, 'warning.noCoach'));
+  if (w.kinds.includes('missingCoach')) {
+    parts.push(translate(lang, 'warning.missingCoach', { count: w.missingCoaches }));
+  }
   if (w.kinds.includes('endBeforeStart')) parts.push(translate(lang, 'warning.endBeforeStart'));
   if (w.kinds.includes('overlap')) {
     const names = w.overlapCoachIds.map((id) => coaches.get(id)?.name ?? '?').join(', ');
